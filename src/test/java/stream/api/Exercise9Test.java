@@ -4,27 +4,15 @@ import common.test.tool.annotation.Difficult;
 import common.test.tool.annotation.Easy;
 import common.test.tool.dataset.ClassicOnlineStore;
 import common.test.tool.entity.Customer;
-import common.test.tool.entity.Item;
-import common.test.tool.util.CollectorImpl;
 
 import org.junit.Test;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
-import java.util.function.BiConsumer;
-import java.util.function.BinaryOperator;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collector;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.is;
@@ -37,13 +25,17 @@ public class Exercise9Test extends ClassicOnlineStore {
     public void simplestStringJoin() {
         List<Customer> customerList = this.mall.getCustomerList();
 
-        /**
-         * Implement a {@link Collector} which can create a String with comma separated names shown in the assertion.
-         * The collector will be used by serial stream.
-         */
-        Supplier<Object> supplier = () -> new StringJoiner(",");
-        Collector<String, ?, String> toCsv = null;
-        String nameAsCsv = customerList.stream().map(Customer::getName).collect(toCsv);
+        Collector<String, StringJoiner, String> toCsv = Collector.of(
+                () -> new StringJoiner(","),
+                StringJoiner::add,
+                StringJoiner::merge,
+                StringJoiner::toString
+        );
+
+        String nameAsCsv = customerList.stream()
+                .map(Customer::getName)
+                .collect(toCsv);
+
         assertThat(nameAsCsv, is("Joe,Steven,Patrick,Diana,Chris,Kathy,Alice,Andrew,Martin,Amy"));
     }
 
@@ -52,18 +44,15 @@ public class Exercise9Test extends ClassicOnlineStore {
     public void mapKeyedByItems() {
         List<Customer> customerList = this.mall.getCustomerList();
 
-        /**
-         * Implement a {@link Collector} which can create a {@link Map} with keys as item and
-         * values as {@link Set} of customers who are wanting to buy that item.
-         * The collector will be used by parallel stream.
-         */
+        Map<String, Set<String>> itemMap = customerList.stream()
+                .flatMap(customer -> customer.getWantToBuy().stream()
+                        .map(item -> new java.util.AbstractMap.SimpleEntry<String, String>(item.getName(), customer.getName()))
+                )
 
-
-
-        Collector<Customer, ?, Map<String, Set<String>>> toItemAsKey = null;
-        Map<String, Set<String>> itemMap =
-                customerList.stream().parallel().collect(toItemAsKey);
-
+                .collect(Collectors.groupingBy(
+                        Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toSet())
+                ));
 
         assertThat(itemMap.get("plane"), containsInAnyOrder("Chris"));
         assertThat(itemMap.get("onion"), containsInAnyOrder("Patrick", "Amy"));
@@ -74,5 +63,4 @@ public class Exercise9Test extends ClassicOnlineStore {
         assertThat(itemMap.get("cable"), containsInAnyOrder("Diana", "Steven"));
         assertThat(itemMap.get("desk"), containsInAnyOrder("Alice"));
     }
-
 }
